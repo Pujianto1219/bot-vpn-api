@@ -88,3 +88,57 @@ Setup akan memasang Node.js 20, mengambil kode, `npm install`, lalu meminta
 Bot berjalan sebagai service systemd `bot-vpn-api`
 (`journalctl -u bot-vpn-api -f` untuk log). Daftar server VPN diisi di
 `asset/servers.json`.
+
+## Troubleshooting
+
+### Bot tidak merespon setelah `/update`
+
+Bot versi lama service-nya `Restart=on-failure`, jadi setelah update bot
+keluar dan systemd tidak menyalakannya lagi. Di VPS bot:
+
+```bash
+systemctl restart bot-vpn-api
+sed -i 's/Restart=on-failure/Restart=always/' /etc/systemd/system/bot-vpn-api.service
+systemctl daemon-reload
+```
+
+Setelah itu `/update` berikutnya restart sendiri. Kalau bot tetap diam,
+cek `journalctl -u bot-vpn-api -n 30 --no-pager`.
+
+### `acil-api expose` tidak dikenal / invalid choice
+
+Menu di VPS server masih versi lama. Perbarui menu dari installer:
+
+```bash
+cd /tmp && rm -f menu.zip && rm -rf menu && wget -q https://install.acilshop.my.id/files/menu/menu.zip && unzip -o -q menu.zip && cp -f menu/* /usr/local/sbin/ && chmod +x /usr/local/sbin/*
+acil-api install-service
+acil-api expose
+```
+
+Catatan: `wget` tidak menimpa `menu.zip` yang sudah ada (tersimpan sebagai
+`menu.zip.1`), jadi file lama wajib dihapus dulu seperti di atas.
+
+### Tes koneksi API gagal, menjawab `OK` polos / bukan JSON
+
+Request belum sampai ke acil-api, masih dijawab decoy autoscript. Pastikan
+menu sudah versi terbaru lalu jalankan ulang `acil-api expose` (memasang
+`location ^~ /acil-api/` di server block utama). Uji dari luar VPS:
+
+```bash
+curl -s https://domain-server/acil-api/health
+# harus menjawab JSON {"status": true, ...}, bukan OK polos
+```
+
+Curl dari dalam VPS server itu sendiri bisa menjawab 404, itu normal;
+yang penting jawaban dari luar / dari VPS bot.
+
+### Token API terlanjur terlihat orang
+
+Ganti token di VPS server, lalu perbarui di bot lewat
+Admin → Kelola Server → Edit Server → Ubah API Token:
+
+```bash
+rm -f /etc/acil-api/token
+systemctl restart acil-api
+acil-api expose
+```
