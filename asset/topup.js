@@ -14,6 +14,13 @@ const MIDTRANS_QRIS_ACQUIRER = String(process.env.MIDTRANS_QRIS_ACQUIRER || 'gop
 const PAYMENT_MODE = String(process.env.PAYMENT_MODE || (MIDTRANS_SERVER_KEY ? 'midtrans' : 'manual')).trim().toLowerCase();
 const QRIS_MANUAL_IMAGE = process.env.QRIS_MANUAL_IMAGE || path.join(__dirname, 'qris_manual.png');
 const manualPending = {}; // chatId -> {amount, trxId}
+const qrisReplacePending = new Set(); // admin yang sedang mengganti QRIS manual
+function ensureQrisImage() {
+    if (!fs.existsSync(QRIS_MANUAL_IMAGE)) {
+        try { fs.writeFileSync(QRIS_MANUAL_IMAGE, Buffer.from(require('./qris_default.js'), 'base64')); } catch {}
+    }
+    return fs.existsSync(QRIS_MANUAL_IMAGE);
+}
 const MIN_TOPUP = Number(process.env.TOPUP_MIN || 1000);
 const MAX_TOPUP = Number(process.env.TOPUP_MAX || 100000);
 const INVOICE_DURATION_MS = 5 * 60 * 1000; // 5 menit
@@ -180,9 +187,30 @@ module.exports = (bot) => {
         }
     });
 
+    // /qrismanual (admin): ganti gambar QRIS manual dengan mengirim foto baru
+    bot.onText(/\/qrismanual/, (msg) => {
+        const chatId = msg.chat.id;
+        if (!isAdmin(chatId)) return;
+        qrisReplacePending.add(chatId);
+        bot.sendMessage(chatId, 'Kirim <b>foto gambar QRIS baru</b> sekarang, akan langsung menggantikan QRIS manual yang dipakai bot.', { parse_mode: 'HTML' }).catch(() => {});
+    });
+
     // Bukti transfer top up manual -> teruskan ke admin
     bot.on('photo', async (msg) => {
         const chatId = msg.chat.id;
+        if (qrisReplacePending.has(chatId) && isAdmin(chatId)) {
+            qrisReplacePending.delete(chatId);
+            try {
+                const fileId = msg.photo[msg.photo.length - 1].file_id;
+                const link = await bot.getFileLink(fileId);
+                const res = await fetch(link);
+                fs.writeFileSync(QRIS_MANUAL_IMAGE, Buffer.from(await res.arrayBuffer()));
+                bot.sendMessage(chatId, '✅ Gambar QRIS manual sudah diganti dan langsung dipakai untuk top up berikutnya.').catch(() => {});
+            } catch (e) {
+                bot.sendMessage(chatId, `❌ Gagal mengganti QRIS: ${escapeHtml(e.message)}`).catch(() => {});
+            }
+            return;
+        }
         const pending = manualPending[chatId];
         if (!pending || PAYMENT_MODE !== 'manual') return;
         const photo = msg.photo[msg.photo.length - 1];
@@ -244,7 +272,7 @@ module.exports = (bot) => {
                     show_alert: true
                 }).catch(() => {});
             }
-            if (PAYMENT_MODE === 'manual' && !fs.existsSync(QRIS_MANUAL_IMAGE)) {
+            if (PAYMENT_MODE === 'manual' && !ensureQrisImage()) {
                 return bot.answerCallbackQuery(query.id, {
                     text: '❌ Gambar QRIS manual belum diupload admin. Hubungi Admin.',
                     show_alert: true
