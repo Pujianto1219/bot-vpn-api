@@ -142,3 +142,16 @@ rm -f /etc/acil-api/token
 systemctl restart acil-api
 acil-api expose
 ```
+
+## Backup & Restore satu zip
+
+Auto backup tiap 12 jam dikirim ke admin sebagai **satu file zip** berisi
+`users.json`, `servers.json`, `config.json`, `topup_status.json`,
+`qris_manual.png`, dan `.env`. Backup manual: ketik `/backup` atau menu
+Admin → Backup Manual. Zip ini rahasia karena berisi token bot dan token
+API server.
+
+Restore tanpa masuk VPS: ketik `/restore` (atau menu Admin → Restore
+Data), lalu kirim file zip backup-nya ke bot. Bot memvalidasi isi zip,
+mengirim backup kondisi sekarang sebagai pengaman, menimpa data, lalu
+restart sendiri.

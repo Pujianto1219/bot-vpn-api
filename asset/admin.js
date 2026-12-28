@@ -150,7 +150,11 @@ function getMainAdminMenu() {
                         style: topupMaint ? 'danger' : 'success'
                     }],
                     [{ text: '📢 Broadcast User', callback_data: 'admin_broadcast_menu' }],
-                    [{ text: '📣 Teks Promote', callback_data: 'admin_promote_menu', style: 'primary' }]
+                    [{ text: '📣 Teks Promote', callback_data: 'admin_promote_menu', style: 'primary' }],
+                    [
+                        { text: '💾 Backup Manual', callback_data: 'admin_backup_now' },
+                        { text: '♻️ Restore Data', callback_data: 'admin_restore' }
+                    ]
                 ]
             }
         }
