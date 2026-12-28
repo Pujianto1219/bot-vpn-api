@@ -214,7 +214,7 @@ function getServerEditView(srv, hasRemoteTest = false) {
     const text =
         `✏️ <b>𝐄𝐃𝐈𝐓 𝐒𝐄𝐑𝐕𝐄𝐑</b>\n\n` +
         `🌐 <b>${escapeHtml(srv.nama)}</b>\n` +
-        `├ 𝐇𝐨𝐬𝐭        : <code>${escapeHtml(srv.host)}:${escapeHtml(srv.port || 22)}</code>\n` +
+        `├ ${srv.api_url ? '𝐀𝐏𝐈 𝐔𝐑𝐋' : '𝐇𝐨𝐬𝐭'}        : <code>${escapeHtml(srv.api_url || `${srv.host}:${srv.port || 22}`)}</code>\n` +
         `├ 𝐒𝐭𝐨𝐤 𝐌𝐚𝐱    : <b>${escapeHtml(srv.stok_max)} Akun</b>\n` +
         `├ 𝐋𝐢𝐦𝐢𝐭 𝐈𝐏    : <b>${formatLimitLabel(srv.limit)}</b>\n` +
         `├ 𝐐𝐮𝐨𝐭𝐚 𝐆𝐁    : <b>${formatQuotaLabel(srv.quota)}</b>\n` +
@@ -235,7 +235,7 @@ function getServerEditView(srv, hasRemoteTest = false) {
     ];
 
     if (hasRemoteTest) {
-        kb.push([{ text: '🔌 Test Koneksi SSH', callback_data: `adm_testsrv_${srv.id}` }]);
+        kb.push([{ text: '🔌 Test Koneksi API', callback_data: `adm_testsrv_${srv.id}` }]);
     }
     kb.push([{ text: '↩️ Kembali ke Daftar Server', callback_data: 'admin_edit_srv_list' }]);
 
@@ -496,10 +496,14 @@ module.exports = (bot, runRemoteBash = null) => {
 
         if (action === 'admin_add_srv') {
             adminSessions[chatId] = { step: 'ADD_SERVER' };
-            let msgInfo = `<b>[ ➕ TAMBAH SERVER BARU ]</b>\n\nKetik/copy data server dengan format dipisah <code>|</code>:\n\n`;
-            msgInfo += `<pre>Nama Server | IP VPS | Password VPS | Harga/Hari | Limit IP | Quota GB | Max Stok</pre>\n\n`;
-            msgInfo += `<b>Contoh:</b>\n<code>🇸🇬 SG Premium | 103.x.x.x | passVPS123 | 250 | 2 | 200 | 30</code>\n`;
-            msgInfo += `<i>Catatan: Isi 0 pada Limit IP atau Quota GB untuk Unlimited. Opsional: tambah | Port | User di belakang jika bukan port 22/root.</i>\n\n`;
+            let msgInfo = `<b>[ ➕ TAMBAH SERVER BARU — TANPA SSH ]</b>\n\n`;
+            msgInfo += `<b>Langkah 1 — di VPS server VPN</b> (yang sudah terinstal autoscript), jalankan:\n`;
+            msgInfo += `<code>acil-api install-service</code>\n<code>acil-api expose</code>\n`;
+            msgInfo += `Perintah kedua mencetak <b>api_url</b> dan <b>api_token</b> server itu.\n\n`;
+            msgInfo += `<b>Langkah 2 — kirim datanya ke sini</b> dengan format dipisah <code>|</code>:\n\n`;
+            msgInfo += `<pre>Nama Server | api_url | api_token | Harga/Hari | Limit IP | Quota GB | Max Stok</pre>\n\n`;
+            msgInfo += `<b>Contoh:</b>\n<code>🇸🇬 SG Premium | https://sg1.contoh.com/acil-api | token_dari_acil_api | 250 | 2 | 200 | 30</code>\n\n`;
+            msgInfo += `<i>Catatan: tidak perlu password SSH sama sekali. Isi 0 pada Limit IP atau Quota GB untuk Unlimited. Setelah ditambah, bot langsung menguji koneksi API-nya.</i>\n\n`;
             msgInfo += `<i>Ketik /cancel untuk batal.</i>`;
 
             bot.sendMessage(chatId, msgInfo, { parse_mode: 'HTML' }).catch(() => {});
@@ -552,7 +556,7 @@ module.exports = (bot, runRemoteBash = null) => {
                 return bot.answerCallbackQuery(query.id, { text: 'Server tidak ditemukan!', show_alert: true }).catch(() => {});
             }
 
-            bot.answerCallbackQuery(query.id, { text: `Menguji SSH ke ${srv.host}...` }).catch(() => {});
+            bot.answerCallbackQuery(query.id, { text: `Menguji koneksi ke ${srv.host || srv.api_url}...` }).catch(() => {});
             const t0 = Date.now();
             try {
                 const res = hasApi(srv)
@@ -562,7 +566,7 @@ module.exports = (bot, runRemoteBash = null) => {
                 if (res && res.status === true) {
                     bot.sendMessage(
                         chatId,
-                        `✅ <b>KONEKSI SSH BERHASIL</b>\n\n🌐 Server : <b>${escapeHtml(srv.nama)}</b>\n🖥️ Host   : <code>${escapeHtml(srv.host)}</code>\n⏱️ Respon : <code>${ms} ms</code>\n📡 Uptime : <i>${escapeHtml(res.uptime || '-')}</i>`,
+                        `✅ <b>KONEKSI BERHASIL</b>\n\n🌐 Server : <b>${escapeHtml(srv.nama)}</b>\n🖥️ Host   : <code>${escapeHtml(srv.host)}</code>\n⏱️ Respon : <code>${ms} ms</code>\n📡 Uptime : <i>${escapeHtml(res.uptime || '-')}</i>`,
                         { parse_mode: 'HTML' }
                     ).catch(() => {});
                 } else {
@@ -575,7 +579,7 @@ module.exports = (bot, runRemoteBash = null) => {
             } catch (err) {
                 bot.sendMessage(
                     chatId,
-                    `❌ <b>KONEKSI SSH GAGAL (${escapeHtml(srv.nama)})</b>\n<code>${escapeHtml(err?.message || err)}</code>`,
+                    `❌ <b>KONEKSI GAGAL (${escapeHtml(srv.nama)})</b>\n<code>${escapeHtml(err?.message || err)}</code>`,
                     { parse_mode: 'HTML' }
                 ).catch(() => {});
             }
@@ -872,10 +876,13 @@ module.exports = (bot, runRemoteBash = null) => {
                 ).catch(() => {});
             }
 
-            const [nama, host, password, hargaStr, limitStr, quotaStr, stokStr, portStr, userStr] = parts;
+            const [nama, apiUrl, apiToken, hargaStr, limitStr, quotaStr, stokStr] = parts;
 
-            if (!nama || !host || !password) {
-                return bot.sendMessage(chatId, '❌ Nama Server, IP/Host VPS, dan Password VPS tidak boleh kosong!').catch(() => {});
+            if (!nama || !apiUrl || !apiToken) {
+                return bot.sendMessage(chatId, '❌ Nama Server, api_url, dan api_token tidak boleh kosong! Jalankan acil-api expose di VPS server untuk melihat keduanya.').catch(() => {});
+            }
+            if (!/^https?:\/\//.test(apiUrl)) {
+                return bot.sendMessage(chatId, '❌ api_url harus diawali https:// contoh: https://sg1.contoh.com/acil-api').catch(() => {});
             }
             if (!/^\d+$/.test(hargaStr) || parseInt(hargaStr, 10) < 1) {
                 return bot.sendMessage(chatId, '❌ Harga/Hari harus angka bulat minimal 1!').catch(() => {});
@@ -890,11 +897,6 @@ module.exports = (bot, runRemoteBash = null) => {
                 return bot.sendMessage(chatId, '❌ Max Stok harus angka bulat minimal 1!').catch(() => {});
             }
 
-            const port = portStr ? parseInt(portStr, 10) : 22;
-            if (!Number.isInteger(port) || port < 1 || port > 65535) {
-                return bot.sendMessage(chatId, '❌ Port SSH tidak valid (1-65535)!').catch(() => {});
-            }
-            const username = userStr || 'root';
 
             const srvDb = readServers() || [];
             const baseSlug = nama.replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 8) || 'srv';
@@ -908,30 +910,36 @@ module.exports = (bot, runRemoteBash = null) => {
             const quotaNum = parseInt(quotaStr, 10);
             const stokNum = parseInt(stokStr, 10);
 
-            srvDb.push({
+            const newSrv = {
                 id: newId,
                 nama,
-                host,
-                port,
-                username,
-                password,
+                api_url: apiUrl.replace(/\/+$/, ''),
+                api_token: apiToken,
                 harga_per_hari: hargaNum,
                 limit: limitNum,
                 quota: quotaNum,
                 stok_max: stokNum
-            });
+            };
+            srvDb.push(newSrv);
             writeServers(srvDb);
             delete adminSessions[chatId];
+            let testNote = '';
+            try {
+                const t = await callApi(newSrv, 'GET', '/api/v1/status');
+                testNote = t && t.status ? `\n\n🔌 <b>Tes koneksi API: BERHASIL</b> (host ${escapeHtml(t.data?.hostname || '-')})` : '\n\n⚠️ Tes koneksi API menjawab tidak standar, cek token.';
+            } catch (e) {
+                testNote = `\n\n⚠️ <b>Tes koneksi API GAGAL:</b> ${escapeHtml(e.message)}\nServer tetap tersimpan. Pastikan acil-api expose sudah dijalankan di VPS itu dan domainnya bisa diakses.`;
+            }
 
             return bot.sendMessage(
                 chatId,
                 `✅ <b>SERVER BERHASIL DITAMBAHKAN!</b>\n\n` +
                 `🌐 <b>${escapeHtml(nama)}</b> (<code>${escapeHtml(newId)}</code>)\n` +
-                `├ Host   : <code>${escapeHtml(host)}:${port}</code>\n` +
+                `├ API    : <code>${escapeHtml(apiUrl)}</code>\n` +
                 `├ Harga  : <code>Rp ${rpFormat(hargaNum)}</code>/Hari\n` +
                 `├ Limit  : <b>${formatLimitLabel(limitNum)}</b>\n` +
                 `├ Quota  : <b>${formatQuotaLabel(quotaNum)}</b>\n` +
-                `└ Stok   : <b>${stokNum} Akun</b>`,
+                `└ Stok   : <b>${stokNum} Akun</b>` + testNote,
                 { parse_mode: 'HTML' }
             ).catch(() => {});
         }

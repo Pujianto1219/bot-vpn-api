@@ -5,7 +5,7 @@ const { hitungHarga } = require('./diskon.js');
 const { createAccountCommand, hasApi, callApi, runAccountAction } = require('./api.js');
 
 const dbPath = './asset/users.json';
-const CHANNEL_USERNAME = '@AcilTestimoni';
+const CHANNEL_USERNAME = process.env.CHANNEL_ID || '@AcilTestimoni';
 const VALID_TYPES = ['ssh', 'vmess', 'vless', 'trojan'];
 const MONITOR_INTERVAL_MS = 5 * 60 * 1000;   // Cek akurat ke VPS tiap 5 menit
 const IP_NOTIF_COOLDOWN_MS = 60 * 60 * 1000; // Cooldown notif limit IP (1 jam)

@@ -33,7 +33,7 @@ const topupStatusPath = path.resolve('./asset/topup_status.json');
 const QR_BG_URL = 'https://i.ibb.co/WvmJJZvp/bg-template.png';
 const QR_BG_PATH = path.join(__dirname, 'qris_bg.png');
 const dbPath = path.join(__dirname, 'users.json');
-const CHANNEL_USERNAME = '@AcilTestimoni';
+const CHANNEL_USERNAME = process.env.CHANNEL_ID || '@AcilTestimoni';
 
 let cachedBgBuffer = null;
 

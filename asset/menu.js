@@ -86,8 +86,8 @@ function isAkunExpired(akun, todayWIB, nowMs) {
 // ==========================================
 // PENGATURAN FORCE SUBSCRIBE
 // ==========================================
-const CHANNEL_USERNAME = '@AcilTestimoni';
-const CHANNEL_LINK = 'https://t.me/AcilTestimoni';
+const CHANNEL_USERNAME = process.env.CHANNEL_ID || '@AcilTestimoni';
+const CHANNEL_LINK = CHANNEL_USERNAME.startsWith('@') ? `https://t.me/${CHANNEL_USERNAME.slice(1)}` : 'https://t.me/AcilTestimoni';
 const ADMIN_ID = Number(String(process.env.ADMIN_IDS || '').split(',')[0]) || 0;
 
 // ==========================================
