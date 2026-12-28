@@ -1,0 +1,51 @@
+# Bot VPN API — AcilOffcial Tunneling
+
+Bot Telegram penjualan akun VPN (SSH, VMess, VLESS, Trojan) yang terhubung ke
+**acil-api** dari autoscript [AcilOffcial Tunneling](https://github.com/Pujianto1219/autoscript).
+Development by **AcilOffcial** · Telegram [@AcilOffcial](https://t.me/AcilOffcial) ·
+Website [www.acilshop.my.id](https://www.acilshop.my.id)
+
+## Cara kerja
+
+- Bot pusat mengelola banyak VPS dari `asset/servers.json`.
+- Membuat, trial, dan memperpanjang akun dilakukan lewat acil-api:
+  `POST /api/v1/accounts/{protokol}`, `POST /api/v1/trial/{protokol}`,
+  `POST /api/v1/accounts/{protokol}/{username}/renew`.
+- acil-api hanya mendengar di `127.0.0.1:8899` di VPS pelanggan, jadi bot masuk
+  lewat SSH lalu memanggil API dari dalam VPS. Token API dibaca dari
+  `/etc/acil-api/token` di VPS itu sendiri, tidak disimpan di bot, dan API
+  tidak terekspos ke internet.
+- Cek duplikat username, pemakaian kuota, dan status server tetap membaca
+  langsung lewat SSH (hanya baca).
+
+Dokumentasi API lengkap: https://install.acilshop.my.id/api-doc
+
+## Persiapan di VPS pelanggan
+
+VPS harus sudah terinstal autoscript AcilOffcial Tunneling, lalu aktifkan API:
+
+```bash
+acil-api install-service
+curl http://127.0.0.1:8899/health
+```
+
+## Persiapan bot
+
+1. Salin `.env.example` menjadi `.env`, isi `BOT_TOKEN` dan kunci Midtrans.
+2. Salin `asset/servers.example.json` menjadi `asset/servers.json`, isi daftar
+   VPS beserta harga, limit IP, dan kuota per paket.
+3. `asset/users.json` mulai dari `{}` dan terisi otomatis.
+4. Jalankan:
+
+```bash
+npm install
+npm start
+```
+
+Di Pterodactyl gunakan egg Node.js 18+ dengan startup `node index.js`.
+
+## Keamanan
+
+Jangan commit `.env`, `asset/servers.json`, dan `asset/users.json` — ketiganya
+sudah masuk `.gitignore`. File contoh yang aman disediakan sebagai
+`.env.example` dan `asset/servers.example.json`.

@@ -1,0 +1,5 @@
+.env
+node_modules/
+asset/users.json
+asset/servers.json
+*.log

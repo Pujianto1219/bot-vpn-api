@@ -1,0 +1,21 @@
+{
+  "name": "bot-vpn-api",
+  "version": "1.1.0",
+  "description": "Bot Telegram penjualan akun VPN terhubung acil-api autoscript AcilOffcial Tunneling",
+  "main": "index.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "TZ=Asia/Jakarta node index.js",
+    "check": "node --check index.js && node --check backup.js && node --check asset/admin.js && node --check asset/menu.js && node --check asset/create.js && node --check asset/renew.js && node --check asset/trial.js && node --check asset/detailakun.js && node --check asset/diskon.js && node --check asset/server.js && node --check asset/topup.js && node --check asset/api.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "node-telegram-bot-api": "^0.66.0",
+    "sharp": "^0.33.5",
+    "ssh2": "^1.15.0"
+  },
+  "author": "Acilshop",
+  "license": "ISC"
+}

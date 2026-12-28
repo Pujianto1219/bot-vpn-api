@@ -1,0 +1,14 @@
+[
+  {
+    "id": "sg1",
+    "nama": "SG Premium",
+    "host": "1.2.3.4",
+    "port": 22,
+    "username": "root",
+    "password": "password_ssh_vps",
+    "harga_per_hari": 255,
+    "limit": 2,
+    "quota": 150,
+    "stok_max": 100
+  }
+]
