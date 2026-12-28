@@ -1,3 +1,4 @@
+const { hasApi, callApi } = require('./api.js');
 const USAGE_CACHE_TTL_MS = 3 * 60 * 1000; // Batas pengecekan ulang ke VPS: 3 menit
 const usageCache = new Map();
 const pendingUsageFetch = new Map();
@@ -192,7 +193,7 @@ async function fetchUsageQuota(type, username, serverData, runRemoteBash, forceR
     const proto = String(type || '').toUpperCase();
     if (!['SSH', 'VMESS', 'VLESS', 'TROJAN'].includes(proto)) return null;
     if (!/^[a-zA-Z0-9._-]{1,32}$/.test(String(username || ''))) return null;
-    if (!serverData || typeof runRemoteBash !== 'function') return null;
+    if (!serverData || (typeof runRemoteBash !== 'function' && !hasApi(serverData))) return null;
 
     const cacheKey = getUsageCacheKey(proto, username, serverData);
     const now = Date.now();
@@ -404,8 +405,9 @@ printf '{"status":true,"exists":%s,"expired":"%s","locked":%s,"quota_limit":%s,"
 
     const reqPromise = (async () => {
         try {
-            const b64 = Buffer.from(script, 'utf8').toString('base64');
-            const res = await runRemoteBash(`echo '${b64}' | base64 -d | bash`, serverData);
+            const res = hasApi(serverData)
+                ? await callApi(serverData, 'GET', `/api/v1/accounts/${proto.toLowerCase()}/${encodeURIComponent(username)}/usage`)
+                : await runRemoteBash(`echo '${Buffer.from(script, 'utf8').toString('base64')}' | base64 -d | bash`, serverData);
             let parsed = null;
 
             if (res && typeof res === 'object' && res.status === true) {

@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { readServers, writeServers } = require('./server.js');
 const { getDiskonPersen, setDiskonPersen } = require('./diskon.js');
+const { hasApi, callApi } = require('./api.js');
 
 // ==========================================
 // DAFTAR ID ADMIN (KUNCI KEAMANAN)
@@ -554,7 +555,9 @@ module.exports = (bot, runRemoteBash = null) => {
             bot.answerCallbackQuery(query.id, { text: `Menguji SSH ke ${srv.host}...` }).catch(() => {});
             const t0 = Date.now();
             try {
-                const res = await runRemoteBash(`printf '{"status":true,"host":"%s","uptime":"%s"}\\n' "$(hostname)" "$(uptime -p | sed 's/^up //')"`, srv, 15000);
+                const res = hasApi(srv)
+                    ? await callApi(srv, 'GET', '/api/v1/status').then((r) => ({ status: r.status, host: r.data?.hostname || '-', uptime: 'via API tanpa SSH' }))
+                    : await runRemoteBash(`printf '{"status":true,"host":"%s","uptime":"%s"}\\n' "$(hostname)" "$(uptime -p | sed 's/^up //')"`, srv, 15000);
                 const ms = Date.now() - t0;
                 if (res && res.status === true) {
                     bot.sendMessage(

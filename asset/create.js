@@ -2,7 +2,7 @@ const fs = require('fs');
 const { readServers } = require('./server.js');
 const { formatDetailAkun } = require('./detailakun.js');
 const { hitungHarga } = require('./diskon.js');
-const { createAccountCommand } = require('./api.js');
+const { createAccountCommand, hasApi, callApi, runAccountAction } = require('./api.js');
 
 const dbPath = './asset/users.json';
 const CHANNEL_USERNAME = '@AcilTestimoni';
@@ -370,8 +370,9 @@ module.exports = (bot, runRemoteBash) => {
                 if (uniqueKeys.length === 0) continue;
 
                 try {
-                    const cmd = buildServerCheckCommand(uniqueKeys);
-                    const rawRes = await runRemoteBash(cmd, serverData);
+                    const rawRes = hasApi(serverData)
+                        ? await callApi(serverData, 'POST', '/api/v1/accounts/check', { items: uniqueKeys })
+                        : await runRemoteBash(buildServerCheckCommand(uniqueKeys), serverData);
                     const parsed = parseRemoteJson(rawRes);
                     if (parsed && parsed.status === true && parsed.accounts) {
                         serverResults.set(sid, parsed);
@@ -758,7 +759,10 @@ module.exports = (bot, runRemoteBash) => {
             });
 
             try {
-                const hasil = await runRemoteBash(command, serverData);
+                const hasil = await runAccountAction(runRemoteBash, serverData, 'POST',
+                    `/api/v1/accounts/${type}`,
+                    { username: user, ...(type === 'ssh' ? { password: pass } : {}), days: Number(hari), iplimit: pktLimit, quota_gb: pktQuota },
+                    command);
 
                 if (hasil && hasil.status === true && hasil.data) {
                     const freshDb = readDB();
@@ -903,12 +907,16 @@ module.exports = (bot, runRemoteBash) => {
             }
 
             const loading = await bot.sendMessage(chatId, `⏳ <i>Mengecek ketersediaan username di server...</i>`, { parse_mode: 'HTML' });
-            const checkDupeCommand = buildDuplicateCheckCommand(type, cleanUser);
-
             try {
-                const hasilCek = await runRemoteBash(checkDupeCommand, serverData);
-                const rawStr = typeof hasilCek === 'string' ? hasilCek : String(hasilCek?.raw || '');
-                const isExist = rawStr.trim().includes('ADA');
+                let isExist;
+                if (hasApi(serverData)) {
+                    const usage = await callApi(serverData, 'GET', `/api/v1/accounts/${type}/${encodeURIComponent(cleanUser)}/usage`);
+                    isExist = Boolean(usage && usage.exists);
+                } else {
+                    const hasilCek = await runRemoteBash(buildDuplicateCheckCommand(type, cleanUser), serverData);
+                    const rawStr = typeof hasilCek === 'string' ? hasilCek : String(hasilCek?.raw || '');
+                    isExist = rawStr.trim().includes('ADA');
+                }
 
                 if (isExist) {
                     bot.editMessageText(`❌ <b>Username "${escapeHtml(cleanUser)}" terpakai!</b>\nKetik Username lain:`, {

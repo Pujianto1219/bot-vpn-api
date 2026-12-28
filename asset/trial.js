@@ -1,7 +1,7 @@
 const fs = require('fs');
 const { readServers } = require('./server.js');
 const { formatDetailAkun, escapeHtml } = require('./detailakun.js');
-const { trialAccountCommand } = require('./api.js');
+const { trialAccountCommand, runAccountAction } = require('./api.js');
 
 const dbPath = './asset/users.json';
 const CHANNEL_USERNAME = '@AcilTestimoni';
@@ -219,7 +219,10 @@ module.exports = (bot, runRemoteBash) => {
         const command = trialAccountCommand(type, { minutes: menit, quota_gb: trialQuota });
 
         try {
-            const hasil = await runRemoteBash(command, serverData);
+            const hasil = await runAccountAction(runRemoteBash, serverData, 'POST',
+                `/api/v1/trial/${type}`,
+                { minutes: Number(menit), ...(trialQuota !== undefined ? { quota_gb: trialQuota } : {}) },
+                command);
 
             if (hasil && hasil.status === true && hasil.data) {
                 const nowDate = new Date();

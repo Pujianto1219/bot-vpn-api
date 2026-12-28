@@ -8,7 +8,7 @@ const {
     escapeHtml
 } = require('./detailakun.js');
 const { hitungHarga } = require('./diskon.js');
-const { createAccountCommand, renewAccountCommand } = require('./api.js');
+const { createAccountCommand, renewAccountCommand, hasApi, callApi, runAccountAction } = require('./api.js');
 
 const dbPath = './asset/users.json';
 const CHANNEL_USERNAME = '@AcilTestimoni';
@@ -205,10 +205,17 @@ module.exports = (bot, runRemoteBash) => {
 
             try {
                 const usernames = akunTersedia.map(({ akun }) => akun.username);
-                const bashCheck = buildRenewCheckCommand(type, usernames);
-                const rawRes = await runRemoteBash(bashCheck, srvData);
+                const rawRes = hasApi(srvData)
+                    ? await callApi(srvData, 'POST', '/api/v1/accounts/check',
+                        { items: usernames.map((u) => `${type.toUpperCase()}:${u}`) })
+                    : await runRemoteBash(buildRenewCheckCommand(type, usernames), srvData);
                 const parsed = parseRemoteJson(rawRes);
 
+                if (parsed && parsed.accounts) {
+                    for (const [k, v] of Object.entries(parsed.accounts)) {
+                        if (k.includes(':')) parsed.accounts[k.split(':').slice(1).join(':')] = v;
+                    }
+                }
                 if (!parsed || !parsed.accounts) {
                     throw new Error('Respon server tidak valid saat memeriksa status akun.');
                 }
@@ -456,7 +463,14 @@ module.exports = (bot, runRemoteBash) => {
                 });
 
             try {
-                const hasil = await runRemoteBash(command, serverData);
+                const hasil = isExist
+                    ? await runAccountAction(runRemoteBash, serverData, 'POST',
+                        `/api/v1/accounts/${type}/${encodeURIComponent(user)}/renew`,
+                        { days: Number(hari), iplimit: 0, quota_gb: 0 }, command)
+                    : await runAccountAction(runRemoteBash, serverData, 'POST',
+                        `/api/v1/accounts/${type}`,
+                        { username: user, ...(type === 'ssh' ? { password: pass } : {}), days: Number(hari), iplimit: pktLimit, quota_gb: pktQuota },
+                        command);
 
                 if (hasil && hasil.status === true && hasil.data) {
                     // Ambil pemakaian kuota aktual untuk ditampilkan pada struk renew

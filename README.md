@@ -49,3 +49,23 @@ Di Pterodactyl gunakan egg Node.js 18+ dengan startup `node index.js`.
 Jangan commit `.env`, `asset/servers.json`, dan `asset/users.json` — ketiganya
 sudah masuk `.gitignore`. File contoh yang aman disediakan sebagai
 `.env.example` dan `asset/servers.example.json`.
+
+## Mode tanpa SSH sama sekali
+
+Server yang di `servers.json` punya `api_url` + `api_token` dikelola bot
+langsung lewat HTTPS ke acil-api, tanpa password SSH. Server tanpa kedua
+field itu tetap memakai jalur SSH lama, jadi migrasi bisa bertahap per server.
+
+Di VPS pelanggan, buka API lewat reverse proxy HTTPS. Contoh Nginx:
+
+```nginx
+location /acil-api/ {
+    proxy_pass http://127.0.0.1:8899/;
+    proxy_set_header Authorization $http_authorization;
+}
+```
+
+Lalu di bot isi `"api_url": "https://domain-vps/acil-api"` dan
+`"api_token"` dari perintah `acil-api token` di VPS itu. Semua operasi bot
+(buat akun, trial, renew, cek duplikat, kuota, monitoring, tes koneksi)
+berjalan lewat API. Jangan buka port 8899 langsung ke internet tanpa HTTPS.

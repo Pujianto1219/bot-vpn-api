@@ -1,7 +1,17 @@
 [
   {
     "id": "sg1",
-    "nama": "SG Premium",
+    "nama": "SG Premium (API tanpa SSH)",
+    "api_url": "https://sg1.contoh.com/acil-api",
+    "api_token": "token_dari_perintah_acil-api_token_di_vps",
+    "harga_per_hari": 255,
+    "limit": 2,
+    "quota": 150,
+    "stok_max": 100
+  },
+  {
+    "id": "sg2",
+    "nama": "SG Premium (SSH lama)",
     "host": "1.2.3.4",
     "port": 22,
     "username": "root",

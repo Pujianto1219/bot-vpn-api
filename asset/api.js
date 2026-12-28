@@ -39,4 +39,35 @@ const renewAccountCommand = (type, { username, days, iplimit, quota_gb }) =>
 const deleteAccountCommand = (type, username) =>
     buildApiCommand('DELETE', `/api/v1/accounts/${type}/${encodeURIComponent(username)}`);
 
-module.exports = { buildApiCommand, createAccountCommand, trialAccountCommand, renewAccountCommand, deleteAccountCommand };
+
+// ===== Mode langsung tanpa SSH =====
+// Jika server di servers.json punya api_url + api_token, bot memanggil
+// acil-api langsung lewat HTTPS dan tidak butuh password SSH sama sekali.
+// Contoh: "api_url": "https://sg1.contoh.com/acil-api", "api_token": "..."
+function hasApi(server) {
+    return Boolean(server && server.api_url && server.api_token);
+}
+
+async function callApi(server, method, apiPath, body) {
+    const base = String(server.api_url).replace(/\/+$/, '');
+    const res = await fetch(base + apiPath, {
+        method,
+        headers: {
+            Authorization: `Bearer ${server.api_token}`,
+            'Content-Type': 'application/json',
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(170000),
+    });
+    const data = await res.json().catch(() => null);
+    if (!data) throw new Error(`API ${base} menjawab HTTP ${res.status} bukan JSON.`);
+    return data;
+}
+
+// Jalankan aksi akun: langsung via API bila api_url terisi, selain itu
+// lewat SSH memakai perintah curl localhost yang dibangun di atas.
+async function runAccountAction(runRemoteBash, server, method, apiPath, body, sshCommand) {
+    if (hasApi(server)) return callApi(server, method, apiPath, body);
+    return runRemoteBash(sshCommand, server);
+}
+module.exports = { buildApiCommand, createAccountCommand, trialAccountCommand, renewAccountCommand, deleteAccountCommand, hasApi, callApi, runAccountAction };
