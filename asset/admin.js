@@ -235,6 +235,7 @@ function getServerEditView(srv, hasRemoteTest = false) {
     ];
 
     if (hasRemoteTest) {
+        kb.push([{ text: '🔑 Ubah API Token', callback_data: `adm_edtok_${srv.id}` }]);
         kb.push([{ text: '🔌 Test Koneksi API', callback_data: `adm_testsrv_${srv.id}` }]);
     }
     kb.push([{ text: '↩️ Kembali ke Daftar Server', callback_data: 'admin_edit_srv_list' }]);
@@ -636,6 +637,13 @@ module.exports = (bot, runRemoteBash = null) => {
             const sId = action.replace('adm_edbln_', '');
             adminSessions[chatId] = { step: 'EDIT_HARGA_BULAN', server_id: sId };
             bot.sendMessage(chatId, `🗓️ Silakan ketik <b>Harga per Bulan (30 Hari)</b> yang baru (contoh: <code>9000</code>):\n<i>Sistem akan otomatis membaginya ke tarif per hari. Ketik /cancel untuk batal.</i>`, { parse_mode: 'HTML' }).catch(() => {});
+            return bot.answerCallbackQuery(query.id).catch(() => {});
+        }
+
+        if (action.startsWith('adm_edtok_')) {
+            const sId = action.replace('adm_edtok_', '');
+            adminSessions[chatId] = { step: 'EDIT_API_TOKEN', server_id: sId };
+            bot.sendMessage(chatId, `🔑 Tempel <b>api_token baru</b> dari hasil <code>acil-api expose</code> di VPS server itu:\n<i>Ketik /cancel untuk batal.</i>`, { parse_mode: 'HTML' }).catch(() => {});
             return bot.answerCallbackQuery(query.id).catch(() => {});
         }
 
@@ -1074,6 +1082,24 @@ module.exports = (bot, runRemoteBash = null) => {
                 `✅ <b>Harga Server Diperbarui!</b>\n\n🌐 <b>${escapeHtml(srvDb[idx].nama)}</b>\n├ Harga/Hari  : <code>Rp ${rpFormat(newHargaHari)}</code>\n└ Harga/30Hr  : <code>Rp ${rpFormat(newHargaHari * 30)}</code>`,
                 { parse_mode: 'HTML' }
             ).catch(() => {});
+        }
+
+        else if (session.step === 'EDIT_API_TOKEN') {
+            if (rawInput.length < 10) {
+                return bot.sendMessage(chatId, '❌ Token terlalu pendek, sepertinya kepotong. Tempel ulang token lengkapnya:').catch(() => {});
+            }
+            const srvDb = readServers() || [];
+            const idx = srvDb.findIndex((x) => String(x.id) === String(session.server_id));
+            delete adminSessions[chatId];
+            if (idx === -1) return bot.sendMessage(chatId, '❌ Server tidak ditemukan.').catch(() => {});
+            srvDb[idx].api_token = rawInput;
+            writeServers(srvDb);
+            let note = '';
+            try {
+                const t = await callApi(srvDb[idx], 'GET', '/api/v1/status');
+                note = t && t.status ? '\n🔌 Tes koneksi: <b>BERHASIL</b>' : '\n⚠️ Tes koneksi menjawab tidak standar.';
+            } catch (e) { note = `\n⚠️ Tes koneksi gagal: ${escapeHtml(e.message)}`; }
+            return bot.sendMessage(chatId, `✅ <b>API Token diperbarui</b> untuk ${escapeHtml(srvDb[idx].nama)}.${note}`, { parse_mode: 'HTML' }).catch(() => {});
         }
 
         // PROSES TAMBAH / KURANG SALDO USER
