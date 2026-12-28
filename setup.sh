@@ -62,11 +62,20 @@ if [ "$PAY_CHOICE" = "2" ]; then
   [ "${PROD:-y}" = "y" ] && MIDTRANS_IS_PRODUCTION="true"
 else
   PAYMENT_MODE="manual"
-  echo "Upload gambar QRIS kamu ke VPS ini, lalu masukkan path-nya."
-  echo "Contoh: scp qris.png root@IP-VPS:/root/qris.png"
-  ask QRIS_PATH "Path gambar QRIS (png/jpg)"
-  if [ ! -f "$QRIS_PATH" ]; then echo "File tidak ditemukan: $QRIS_PATH"; exit 1; fi
-  cp "$QRIS_PATH" "$DIR/asset/qris_manual.png"
+  echo "Masukkan path gambar QRIS di VPS ini, atau tempel URL gambarnya (https://...)."
+  echo "Contoh path: /root/qris.png   Contoh URL: https://contoh.com/qris.png"
+  while :; do
+    ask QRIS_PATH "Path / URL gambar QRIS"
+    case "$QRIS_PATH" in
+      http://*|https://*)
+        if wget -q -O "$DIR/asset/qris_manual.png" "$QRIS_PATH"; then break; fi
+        echo "Gagal mengunduh dari URL itu, coba lagi." ;;
+      *)
+        if [ -f "$QRIS_PATH" ]; then cp "$QRIS_PATH" "$DIR/asset/qris_manual.png"; break; fi
+        echo "File tidak ditemukan: $QRIS_PATH"
+        echo "Upload dulu gambarnya ke VPS (WinSCP/Termius), atau tempel URL gambarnya." ;;
+    esac
+  done
   echo "Gambar QRIS tersimpan di asset/qris_manual.png"
 fi
 
