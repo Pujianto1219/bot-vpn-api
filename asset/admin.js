@@ -516,18 +516,15 @@ module.exports = (bot, runRemoteBash = null) => {
         }
 
         if (action === 'admin_add_srv') {
-            adminSessions[chatId] = { step: 'ADD_SERVER' };
-            let msgInfo = `<b>[ ➕ TAMBAH SERVER BARU — TANPA SSH ]</b>\n\n`;
-            msgInfo += `<b>Langkah 1 — di VPS server VPN</b> (yang sudah terinstal autoscript), jalankan:\n`;
-            msgInfo += `<code>acil-api install-service</code>\n<code>acil-api expose</code>\n`;
-            msgInfo += `Perintah kedua mencetak <b>api_url</b> dan <b>api_token</b> server itu.\n\n`;
-            msgInfo += `<b>Langkah 2 — kirim datanya ke sini</b> dengan format dipisah <code>|</code>:\n\n`;
-            msgInfo += `<pre>Nama Server | api_url | api_token | Harga/Hari | Limit IP | Quota GB | Max Stok</pre>\n\n`;
-            msgInfo += `<b>Contoh:</b>\n<code>🇸🇬 SG Premium | https://sg1.contoh.com/acil-api | token_dari_acil_api | 250 | 2 | 200 | 30</code>\n\n`;
-            msgInfo += `<i>Catatan: tidak perlu password SSH sama sekali. Isi 0 pada Limit IP atau Quota GB untuk Unlimited. Setelah ditambah, bot langsung menguji koneksi API-nya.</i>\n\n`;
-            msgInfo += `<i>Ketik /cancel untuk batal.</i>`;
-
-            bot.sendMessage(chatId, msgInfo, { parse_mode: 'HTML' }).catch(() => {});
+            adminSessions[chatId] = { step: 'ADD_SRV_NAMA', data: {} };
+            bot.sendMessage(chatId,
+                `<b>[ ➕ TAMBAH SERVER BARU ]</b>\n\n` +
+                `Saya pandu satu-satu, tinggal jawab tiap pertanyaan.\n` +
+                `Siapkan dulu dari VPS server VPN kamu, jalankan:\n` +
+                `<code>acil-api install-service</code>\n<code>acil-api expose</code>\n` +
+                `Nanti keluar <b>api_url</b> dan <b>api_token</b>, itu yang akan ditanyakan.\n\n` +
+                `<b>[1/7] Nama server</b> yang tampil ke pembeli?\nContoh: <code>🇸🇬 SG Premium</code>\n\n<i>Ketik /cancel untuk batal.</i>`,
+                { parse_mode: 'HTML' }).catch(() => {});
             return bot.answerCallbackQuery(query.id).catch(() => {});
         }
 
@@ -886,83 +883,79 @@ module.exports = (bot, runRemoteBash = null) => {
         const session = adminSessions[chatId];
         const rawInput = String(text || '').trim();
 
-        // PROSES TAMBAH SERVER BARU
-        if (session.step === 'ADD_SERVER') {
-            const parts = rawInput.split('|').map((p) => p.trim());
-            if (parts.length < 7) {
-                return bot.sendMessage(
-                    chatId,
-                    `❌ <b>Format Salah!</b>\nPastikan memisahkan data dengan tanda <code>|</code> minimal 7 item.`,
-                    { parse_mode: 'HTML' }
-                ).catch(() => {});
-            }
-
-            const [nama, apiUrl, apiToken, hargaStr, limitStr, quotaStr, stokStr] = parts;
-
-            if (!nama || !apiUrl || !apiToken) {
-                return bot.sendMessage(chatId, '❌ Nama Server, api_url, dan api_token tidak boleh kosong! Jalankan acil-api expose di VPS server untuk melihat keduanya.').catch(() => {});
-            }
-            if (!/^https?:\/\//.test(apiUrl)) {
-                return bot.sendMessage(chatId, '❌ api_url harus diawali https:// contoh: https://sg1.contoh.com/acil-api').catch(() => {});
-            }
-            if (!/^\d+$/.test(hargaStr) || parseInt(hargaStr, 10) < 1) {
-                return bot.sendMessage(chatId, '❌ Harga/Hari harus angka bulat minimal 1!').catch(() => {});
-            }
-            if (!/^\d+$/.test(limitStr)) {
-                return bot.sendMessage(chatId, '❌ Limit IP harus angka bulat (0 = Unlimited)!').catch(() => {});
-            }
-            if (!/^\d+$/.test(quotaStr)) {
-                return bot.sendMessage(chatId, '❌ Quota GB harus angka bulat (0 = Unlimited)!').catch(() => {});
-            }
-            if (!/^\d+$/.test(stokStr) || parseInt(stokStr, 10) < 1) {
-                return bot.sendMessage(chatId, '❌ Max Stok harus angka bulat minimal 1!').catch(() => {});
-            }
-
-
-            const srvDb = readServers() || [];
-            const baseSlug = nama.replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 8) || 'srv';
-            let newId = `${baseSlug}${Math.floor(10 + Math.random() * 90)}`;
-            while (srvDb.some((s) => String(s.id) === newId)) {
-                newId = `${baseSlug}${Math.floor(100 + Math.random() * 900)}`;
-            }
-
-            const hargaNum = parseInt(hargaStr, 10);
-            const limitNum = parseInt(limitStr, 10);
-            const quotaNum = parseInt(quotaStr, 10);
-            const stokNum = parseInt(stokStr, 10);
-
-            const newSrv = {
-                id: newId,
-                nama,
-                api_url: apiUrl.replace(/\/+$/, ''),
-                api_token: apiToken,
-                harga_per_hari: hargaNum,
-                limit: limitNum,
-                quota: quotaNum,
-                stok_max: stokNum
+        // PROSES TAMBAH SERVER BARU (wizard satu-satu)
+        if (session.step && session.step.startsWith('ADD_SRV_')) {
+            const d = session.data || (session.data = {});
+            const ask = (text) => bot.sendMessage(chatId, text, { parse_mode: 'HTML' }).catch(() => {});
+            const num = (label, min) => {
+                if (!/^\d+$/.test(rawInput) || parseInt(rawInput, 10) < min) {
+                    ask(`❌ ${label} harus angka bulat minimal ${min}. Coba lagi:`);
+                    return null;
+                }
+                return parseInt(rawInput, 10);
             };
-            srvDb.push(newSrv);
-            writeServers(srvDb);
-            delete adminSessions[chatId];
-            let testNote = '';
-            try {
-                const t = await callApi(newSrv, 'GET', '/api/v1/status');
-                testNote = t && t.status ? `\n\n🔌 <b>Tes koneksi API: BERHASIL</b> (host ${escapeHtml(t.data?.hostname || '-')})` : '\n\n⚠️ Tes koneksi API menjawab tidak standar, cek token.';
-            } catch (e) {
-                testNote = `\n\n⚠️ <b>Tes koneksi API GAGAL:</b> ${escapeHtml(e.message)}\nServer tetap tersimpan. Pastikan acil-api expose sudah dijalankan di VPS itu dan domainnya bisa diakses.`;
-            }
 
-            return bot.sendMessage(
-                chatId,
-                `✅ <b>SERVER BERHASIL DITAMBAHKAN!</b>\n\n` +
-                `🌐 <b>${escapeHtml(nama)}</b> (<code>${escapeHtml(newId)}</code>)\n` +
-                `├ API    : <code>${escapeHtml(apiUrl)}</code>\n` +
-                `├ Harga  : <code>Rp ${rpFormat(hargaNum)}</code>/Hari\n` +
-                `├ Limit  : <b>${formatLimitLabel(limitNum)}</b>\n` +
-                `├ Quota  : <b>${formatQuotaLabel(quotaNum)}</b>\n` +
-                `└ Stok   : <b>${stokNum} Akun</b>` + testNote,
-                { parse_mode: 'HTML' }
-            ).catch(() => {});
+            if (session.step === 'ADD_SRV_NAMA') {
+                if (!rawInput) return ask('❌ Nama tidak boleh kosong. Ketik nama servernya:');
+                d.nama = rawInput; session.step = 'ADD_SRV_URL';
+                return ask(`<b>[2/7] api_url</b> dari hasil <code>acil-api expose</code>?\nContoh: <code>https://sg1.contoh.com/acil-api</code>`);
+            }
+            if (session.step === 'ADD_SRV_URL') {
+                let url = rawInput.replace(/\/+$/, '');
+                if (!/^https?:\/\//.test(url)) url = `https://${url}`;
+                if (!url.includes('.')) return ask('❌ Itu belum terlihat seperti alamat. Contoh: <code>https://sg1.contoh.com/acil-api</code>\nCoba lagi:');
+                d.api_url = url; session.step = 'ADD_SRV_TOKEN';
+                return ask(`<b>[3/7] api_token</b> dari hasil <code>acil-api expose</code>?\nTempel tokennya persis seperti yang tampil di VPS.`);
+            }
+            if (session.step === 'ADD_SRV_TOKEN') {
+                if (rawInput.length < 10) return ask('❌ Tokennya terlalu pendek, sepertinya kepotong. Tempel ulang token lengkapnya:');
+                d.api_token = rawInput; session.step = 'ADD_SRV_HARGA';
+                return ask(`<b>[4/7] Harga per hari</b> dalam Rupiah?\nContoh ketik <code>250</code> artinya Rp250/hari (Rp7.500/bulan).`);
+            }
+            if (session.step === 'ADD_SRV_HARGA') {
+                const v = num('Harga per hari', 1); if (v === null) return;
+                d.harga_per_hari = v; session.step = 'ADD_SRV_LIMIT';
+                return ask(`<b>[5/7] Limit IP</b> per akun?\nKetik <code>2</code> untuk maks 2 perangkat, atau <code>0</code> untuk unlimited.`);
+            }
+            if (session.step === 'ADD_SRV_LIMIT') {
+                const v = num('Limit IP', 0); if (v === null) return;
+                d.limit = v; session.step = 'ADD_SRV_QUOTA';
+                return ask(`<b>[6/7] Quota GB</b> per akun?\nKetik <code>200</code> untuk 200 GB, atau <code>0</code> untuk unlimited.`);
+            }
+            if (session.step === 'ADD_SRV_QUOTA') {
+                const v = num('Quota GB', 0); if (v === null) return;
+                d.quota = v; session.step = 'ADD_SRV_STOK';
+                return ask(`<b>[7/7] Max stok</b>, berapa akun maksimal di server ini?\nContoh ketik <code>30</code>.`);
+            }
+            if (session.step === 'ADD_SRV_STOK') {
+                const v = num('Max stok', 1); if (v === null) return;
+                d.stok_max = v;
+                const srvDb = readServers() || [];
+                const baseSlug = d.nama.replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 8) || 'srv';
+                let newId = `${baseSlug}${Math.floor(10 + Math.random() * 90)}`;
+                while (srvDb.some((x) => String(x.id) === newId)) newId = `${baseSlug}${Math.floor(100 + Math.random() * 900)}`;
+                const newSrv = { id: newId, ...d };
+                srvDb.push(newSrv);
+                writeServers(srvDb);
+                delete adminSessions[chatId];
+                let testNote = '';
+                try {
+                    const t = await callApi(newSrv, 'GET', '/api/v1/status');
+                    testNote = t && t.status ? `\n\n🔌 <b>Tes koneksi API: BERHASIL</b> (host ${escapeHtml(t.data?.hostname || '-')})\nServer siap jualan.` : '\n\n⚠️ Tes koneksi menjawab tidak standar, cek token.';
+                } catch (e) {
+                    testNote = `\n\n⚠️ <b>Tes koneksi API GAGAL:</b> ${escapeHtml(e.message)}\nServer tetap tersimpan. Pastikan <code>acil-api expose</code> sudah dijalankan di VPS itu, lalu tes lagi dari menu Edit Server.`;
+                }
+                return bot.sendMessage(chatId,
+                    `✅ <b>SERVER BERHASIL DITAMBAHKAN!</b>\n\n` +
+                    `🌐 <b>${escapeHtml(d.nama)}</b> (<code>${escapeHtml(newId)}</code>)\n` +
+                    `├ API    : <code>${escapeHtml(d.api_url)}</code>\n` +
+                    `├ Harga  : <code>Rp ${rpFormat(d.harga_per_hari)}</code>/Hari\n` +
+                    `├ Limit  : <b>${formatLimitLabel(d.limit)}</b>\n` +
+                    `├ Quota  : <b>${formatQuotaLabel(d.quota)}</b>\n` +
+                    `└ Stok   : <b>${d.stok_max} Akun</b>` + testNote,
+                    { parse_mode: 'HTML' }).catch(() => {});
+            }
+            return;
         }
 
         // PROSES EDIT STOK SERVER
