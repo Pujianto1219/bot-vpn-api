@@ -28,6 +28,26 @@ if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/v\([0-9]*\).*/\1/'
 fi
 echo "Node $(node -v) siap."
 
+# --- Sudah terinstal? Tawarkan update tanpa instal ulang ---
+if [ -d "$DIR/.git" ] && [ -f "$DIR/.env" ]; then
+  echo "Bot sudah terinstal di $DIR."
+  echo "  1) Update saja (data & konfigurasi tetap, tanpa tanya ulang)"
+  echo "  2) Instal ulang konfigurasi (tanya token/admin/payment lagi)"
+  read -rp "Pilihan [1]: " MODE; MODE="${MODE:-1}"
+  if [ "$MODE" = "1" ]; then
+    cd "$DIR"
+    echo "Versi sebelum: $(git rev-parse --short HEAD)"
+    git pull --ff-only
+    echo "Versi sesudah: $(git rev-parse --short HEAD)"
+    npm install --omit=dev
+    systemctl restart "$SERVICE" || true
+    sleep 2
+    systemctl --no-pager --lines=5 status "$SERVICE" || true
+    echo "Update selesai. .env, servers.json, users.json, QRIS tetap utuh."
+    exit 0
+  fi
+fi
+
 # --- Ambil / perbarui kode ---
 if [ -d "$DIR/.git" ]; then
   git -C "$DIR" pull --ff-only
@@ -108,7 +128,7 @@ Type=simple
 WorkingDirectory=$DIR
 EnvironmentFile=$DIR/.env
 ExecStart=/usr/bin/node $DIR/index.js
-Restart=on-failure
+Restart=always
 RestartSec=5
 
 [Install]

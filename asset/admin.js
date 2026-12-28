@@ -247,6 +247,27 @@ function getServerEditView(srv, hasRemoteTest = false) {
 
 module.exports = (bot, runRemoteBash = null) => {
 
+    // /update (admin): tarik kode terbaru dari GitHub lalu restart bot
+    bot.onText(/\/update/, async (msg) => {
+        const chatId = msg.chat.id;
+        if (!isAdmin(chatId)) return;
+        const { exec } = require('child_process');
+        const path = require('path');
+        const dir = path.resolve(__dirname, '..');
+        bot.sendMessage(chatId, '⏳ Mengupdate bot dari GitHub...').catch(() => {});
+        exec('git pull --ff-only && npm install --omit=dev', { cwd: dir, timeout: 300000 }, (err, stdout, stderr) => {
+            if (err) {
+                return bot.sendMessage(chatId, `❌ Update gagal:\n<code>${escapeHtml(String(stderr || err.message).slice(-800))}</code>`, { parse_mode: 'HTML' }).catch(() => {});
+            }
+            const upToDate = /Already up to date/.test(stdout);
+            bot.sendMessage(chatId, upToDate
+                ? '✅ Bot sudah versi terbaru, tidak ada perubahan.'
+                : `✅ Update berhasil, bot restart sekarang.\n<code>${escapeHtml(stdout.slice(-500))}</code>`, { parse_mode: 'HTML' }).catch(() => {});
+            if (!upToDate) setTimeout(() => process.exit(0), 1500); // systemd Restart=on-failure menyalakan lagi
+        });
+    });
+
+
     // Tangkap /cancel dari index.js
     bot.on('cancel_input', (chatId, status) => {
         if (adminSessions[chatId]) {
