@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ADMIN_ID = 6355497501;
+const ADMIN_ID = Number(String(process.env.ADMIN_IDS || '').split(',')[0]) || 0;
 const ASSET_DIR = path.join(__dirname, 'asset');
 const USERS_PATH = path.join(ASSET_DIR, 'users.json');
 const SERVERS_PATH = path.join(ASSET_DIR, 'servers.json');

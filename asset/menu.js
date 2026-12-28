@@ -88,7 +88,7 @@ function isAkunExpired(akun, todayWIB, nowMs) {
 // ==========================================
 const CHANNEL_USERNAME = '@AcilTestimoni';
 const CHANNEL_LINK = 'https://t.me/AcilTestimoni';
-const ADMIN_ID = 6355497501;
+const ADMIN_ID = Number(String(process.env.ADMIN_IDS || '').split(',')[0]) || 0;
 
 // ==========================================
 // PENGATURAN GAMBAR MENU UTAMA (LOCAL CACHE)

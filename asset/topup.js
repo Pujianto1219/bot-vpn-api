@@ -11,12 +11,15 @@ const MIDTRANS_BASE_URL = MIDTRANS_IS_PRODUCTION
     ? 'https://api.midtrans.com'
     : 'https://api.sandbox.midtrans.com';
 const MIDTRANS_QRIS_ACQUIRER = String(process.env.MIDTRANS_QRIS_ACQUIRER || 'gopay').trim();
+const PAYMENT_MODE = String(process.env.PAYMENT_MODE || (MIDTRANS_SERVER_KEY ? 'midtrans' : 'manual')).trim().toLowerCase();
+const QRIS_MANUAL_IMAGE = process.env.QRIS_MANUAL_IMAGE || path.join(__dirname, 'qris_manual.png');
+const manualPending = {}; // chatId -> {amount, trxId}
 const MIN_TOPUP = Number(process.env.TOPUP_MIN || 1000);
 const MAX_TOPUP = Number(process.env.TOPUP_MAX || 100000);
 const INVOICE_DURATION_MS = 5 * 60 * 1000; // 5 menit
 const FETCH_TIMEOUT_MS = 15000;            // Timeout request API 15 detik
 
-const ADMIN_IDS = [6355497501]; // ID TELEGRAM ADMIN (sama dengan admin.js)
+const ADMIN_IDS = String(process.env.ADMIN_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const ADMIN_CONTACT_URL = 'https://t.me/AcilOffcial';
 const topupStatusPath = path.resolve('./asset/topup_status.json');
 
@@ -177,6 +180,48 @@ module.exports = (bot) => {
         }
     });
 
+    // Bukti transfer top up manual -> teruskan ke admin
+    bot.on('photo', async (msg) => {
+        const chatId = msg.chat.id;
+        const pending = manualPending[chatId];
+        if (!pending || PAYMENT_MODE !== 'manual') return;
+        const photo = msg.photo[msg.photo.length - 1];
+        for (const adminId of ADMIN_IDS) {
+            await bot.sendPhoto(adminId, photo.file_id, {
+                caption: `🧾 <b>BUKTI TOP UP MANUAL</b>\nUser: <code>${chatId}</code> @${escapeHtml(msg.from?.username || '-')}\nID: <code>${pending.trxId}</code>\nNominal: <b>Rp ${rpFormat(pending.amount)}</b>`,
+                parse_mode: 'HTML',
+                reply_markup: { inline_keyboard: [[
+                    { text: '✅ Setujui', callback_data: `manual_ok_${chatId}_${pending.amount}_${pending.trxId}` },
+                    { text: '❌ Tolak', callback_data: `manual_no_${chatId}_${pending.trxId}` },
+                ]] },
+            }).catch(() => {});
+        }
+        bot.sendMessage(chatId, '✅ Bukti diterima, menunggu persetujuan admin.').catch(() => {});
+    });
+
+    bot.on('callback_query', async (query) => {
+        const data = String(query.data || '');
+        if ((data.startsWith('manual_ok_') || data.startsWith('manual_no_')) && isAdmin(query.from.id)) {
+            const parts = data.split('_');
+            const targetId = parts[2];
+            if (data.startsWith('manual_ok_')) {
+                const amount = Number(parts[3]) || 0;
+                const db = readDB();
+                if (!db[targetId]) db[targetId] = { saldo: 0, akun: [] };
+                db[targetId].saldo = Number(db[targetId].saldo || 0) + amount;
+                writeDB(db);
+                delete manualPending[targetId];
+                bot.sendMessage(targetId, `✅ Top up manual <b>Rp ${rpFormat(amount)}</b> disetujui. Saldo sekarang <b>Rp ${rpFormat(db[targetId].saldo)}</b>.`, { parse_mode: 'HTML' }).catch(() => {});
+                bot.answerCallbackQuery(query.id, { text: 'Disetujui, saldo masuk.' }).catch(() => {});
+            } else {
+                delete manualPending[targetId];
+                bot.sendMessage(targetId, '❌ Top up manual ditolak admin. Hubungi admin bila merasa sudah membayar.').catch(() => {});
+                bot.answerCallbackQuery(query.id, { text: 'Ditolak.' }).catch(() => {});
+            }
+            return;
+        }
+    });
+
     bot.on('callback_query', async (query) => {
         if (!query.message) return;
 
@@ -193,9 +238,15 @@ module.exports = (bot) => {
                 return bot.sendMessage(chatId, notice.text, notice.opts).catch(() => {});
             }
 
-            if (!MIDTRANS_SERVER_KEY) {
+            if (PAYMENT_MODE !== 'manual' && !MIDTRANS_SERVER_KEY) {
                 return bot.answerCallbackQuery(query.id, {
                     text: '❌ Layanan Top Up QRIS sedang tidak tersedia. Hubungi Admin.',
+                    show_alert: true
+                }).catch(() => {});
+            }
+            if (PAYMENT_MODE === 'manual' && !fs.existsSync(QRIS_MANUAL_IMAGE)) {
+                return bot.answerCallbackQuery(query.id, {
+                    text: '❌ Gambar QRIS manual belum diupload admin. Hubungi Admin.',
                     show_alert: true
                 }).catch(() => {});
             }
@@ -318,6 +369,18 @@ module.exports = (bot) => {
                 ).catch(() => {});
             }
 
+            if (PAYMENT_MODE === 'manual') {
+                delete topupSessions[chatId];
+                const trxId = `MANUAL-${chatId}-${Math.floor(100000 + Math.random() * 900000)}`;
+                manualPending[chatId] = { amount, trxId };
+                return bot.sendPhoto(chatId, QRIS_MANUAL_IMAGE, {
+                    caption:
+                        `💰 <b>TOP UP MANUAL (QRIS)</b>\n` +
+                        `<blockquote>🧾 ID: <code>${trxId}</code>\n💵 Nominal: <b>Rp ${rpFormat(amount)}</b></blockquote>\n` +
+                        `Scan QRIS di atas, bayar <b>persis Rp ${rpFormat(amount)}</b>, lalu <b>kirim foto bukti transfer</b> di chat ini. Saldo masuk setelah admin menyetujui.`,
+                    parse_mode: 'HTML',
+                }).catch(() => bot.sendMessage(chatId, '❌ Gagal mengirim gambar QRIS. Hubungi Admin.').catch(() => {}));
+            }
             if (!MIDTRANS_SERVER_KEY) {
                 delete topupSessions[chatId];
                 return bot.sendMessage(chatId, '❌ Layanan Top Up QRIS belum dikonfigurasi. Hubungi Admin.').catch(() => {});

@@ -69,3 +69,22 @@ Lalu di bot isi `"api_url": "https://domain-vps/acil-api"` dan
 `"api_token"` dari perintah `acil-api token` di VPS itu. Semua operasi bot
 (buat akun, trial, renew, cek duplikat, kuota, monitoring, tes koneksi)
 berjalan lewat API. Jangan buka port 8899 langsung ke internet tanpa HTTPS.
+
+## Install langsung di VPS (tanpa Pterodactyl)
+
+```bash
+wget -q https://raw.githubusercontent.com/Pujianto1219/bot-vpn-api/main/setup.sh
+chmod +x setup.sh && ./setup.sh
+```
+
+Setup akan memasang Node.js 20, mengambil kode, `npm install`, lalu meminta
+**token bot**, **ID admin Telegram**, dan pilihan pembayaran:
+
+- **Manual QRIS** — upload gambar QRIS kamu ke VPS, user membayar lalu
+  mengirim foto bukti transfer, admin menekan Setujui/Tolak di Telegram dan
+  saldo masuk. Tidak butuh Midtrans.
+- **Midtrans** — isi Server Key, top up QRIS otomatis seperti sebelumnya.
+
+Bot berjalan sebagai service systemd `bot-vpn-api`
+(`journalctl -u bot-vpn-api -f` untuk log). Daftar server VPN diisi di
+`asset/servers.json`.

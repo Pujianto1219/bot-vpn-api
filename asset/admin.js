@@ -7,7 +7,7 @@ const { hasApi, callApi } = require('./api.js');
 // ==========================================
 // DAFTAR ID ADMIN (KUNCI KEAMANAN)
 // ==========================================
-const ADMIN_IDS = [6355497501]; // ID TELEGRAM ANDA
+const ADMIN_IDS = String(process.env.ADMIN_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 const dbPath = './asset/users.json';
 const topupStatusPath = path.resolve('./asset/topup_status.json');
