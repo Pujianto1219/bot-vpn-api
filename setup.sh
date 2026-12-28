@@ -9,10 +9,25 @@ REPO="https://github.com/Pujianto1219/bot-vpn-api.git"
 DIR="${BOT_DIR:-/opt/bot-vpn-api}"
 SERVICE="bot-vpn-api"
 
-echo "==============================================="
-echo "  Bot VPN API — AcilOffcial Tunneling"
-echo "  Installer VPS"
-echo "==============================================="
+# --- Banner ---
+C='\033[1;36m'; B='\033[1;34m'; G='\033[1;32m'; Y='\033[1;33m'; W='\033[1;37m'; N='\033[0m'
+clear 2>/dev/null || true
+echo -e "${C}"
+cat <<'BANNER'
+    ___       _ __  ____  ____      _       __
+   /   | ____(_) / / __ \/ __/___  (_)___ _/ /
+  / /| |/ ___/ / / / / / / /_/ ___/ / / __ `/ /
+ / ___ / /__/ / / / /_/ / __/ /__/ / / /_/ / /
+/_/  |_\___/_/_/  \____/_/  \___/_/_/\__,_/_/
+BANNER
+echo -e "${N}${B}╔══════════════════════════════════════════════════════╗${N}"
+echo -e "${B}║${N}  ${W}🤖  BOT VPN API${N}  ${C}—  AcilOffcial Tunneling${N}        ${B}║${N}"
+echo -e "${B}║${N}  ${G}SSH • VMess • VLESS • Trojan${N}  ${Y}tanpa auth SSH${N}       ${B}║${N}"
+echo -e "${B}║${N}  Telegram : ${C}@AcilOffcial${N}                            ${B}║${N}"
+echo -e "${B}║${N}  Website  : ${C}www.acilshop.my.id${N}                      ${B}║${N}"
+echo -e "${B}╚══════════════════════════════════════════════════════╝${N}"
+echo -e "  ${Y}Installer VPS${N} — ikuti panduannya, ±2 menit selesai."
+echo
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "Jalankan sebagai root: sudo ./setup.sh"; exit 1
@@ -26,11 +41,11 @@ if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/v\([0-9]*\).*/\1/'
   curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
   apt-get install -y nodejs
 fi
-echo "Node $(node -v) siap."
+echo -e "${G}✔${N} Node $(node -v) siap."
 
 # --- Sudah terinstal? Tawarkan update tanpa instal ulang ---
 if [ -d "$DIR/.git" ] && [ -f "$DIR/.env" ]; then
-  echo "Bot sudah terinstal di $DIR."
+  echo -e "${Y}ℹ${N} Bot sudah terinstal di $DIR."
   echo "  1) Update saja (data & konfigurasi tetap, tanpa tanya ulang)"
   echo "  2) Instal ulang konfigurasi (tanya token/admin/payment lagi)"
   read -rp "Pilihan [1]: " MODE; MODE="${MODE:-1}"
@@ -66,23 +81,23 @@ ask() { local var="$1" prompt="$2" def="${3:-}"; local val=""
 echo
 echo "--- Konfigurasi bot (4 langkah) ---"
 echo
-echo "[1/4] Token bot Telegram"
+echo -e "${C}┌─[1/4]${N} ${W}Token bot Telegram${N}"
 echo "      Buat bot di @BotFather, salin tokennya (format 123456:ABC-...)."
 ask BOT_TOKEN "Token bot"
 echo
-echo "[2/4] ID Telegram admin"
+echo -e "${C}┌─[2/4]${N} ${W}ID Telegram admin${N}"
 echo "      Chat ke @userinfobot untuk melihat ID kamu (angka)."
 echo "      Admin bisa lebih dari satu, pisah koma. Contoh: 123456789,987654321"
 ask ADMIN_IDS "ID admin"
 echo
-echo "[3/4] Channel testimoni / wajib join"
+echo -e "${C}┌─[3/4]${N} ${W}Channel testimoni / wajib join${N}"
 echo "      Username channel publik contoh @AcilTestimoni, atau ID channel"
 echo "      contoh -1001234567890. Bot harus jadi admin di channel itu."
 echo "      Tekan Enter untuk memakai bawaan @AcilTestimoni."
 ask CHANNEL_ID "Channel ID" "@AcilTestimoni"
 
 echo
-echo "[4/4] Metode pembayaran top up"
+echo -e "${C}┌─[4/4]${N} ${W}Metode pembayaran top up${N}"
 echo "  1) Manual QRIS  - user bayar ke QRIS kamu, kirim bukti, admin setujui"
 echo "                    (gambar QRIS bawaan AcilShop Cloud, ganti via /qrismanual)"
 echo "  2) Midtrans     - QRIS otomatis, butuh Server Key dari dashboard Midtrans"
@@ -140,8 +155,10 @@ sleep 2
 systemctl --no-pager --lines=5 status "$SERVICE" || true
 
 echo
-echo "==============================================="
-echo "  Selesai. Bot jalan sebagai service $SERVICE"
+echo -e "${G}╔══════════════════════════════════════════════════════╗${N}"
+echo -e "${G}║${N}  ${W}✔  SELESAI — Bot VPN API AcilOffcial berjalan!${N}    ${G}║${N}"
+echo -e "${G}╚══════════════════════════════════════════════════════╝${N}"
+echo "  Service: $SERVICE"
 echo "  Folder : $DIR"
 echo "  Log    : journalctl -u $SERVICE -f"
 echo "  Restart: systemctl restart $SERVICE"
@@ -153,4 +170,4 @@ echo "       acil-api install-service"
 echo "       acil-api expose"
 echo "     lalu salin api_url + api_token-nya ke bot. Tanpa password SSH."
 echo "  3. Ganti gambar QRIS manual: ketik /qrismanual di bot (admin)."
-echo "==============================================="
+echo -e "${B}════════════════════════════════════════════════════════${N}"
